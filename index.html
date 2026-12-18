@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>One Piece wishlist</title>
+<meta name="theme-color" content="#c8201b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="OP Wishlist">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--red:#c8201b;--straw:#f2c230;--bg:light-dark(#fff,#111);--ink:light-dark(#151515,#f3f3f3);--soft:light-dark(#f3f1ee,#1d1d1d);--line:light-dark(#e4e0da,#2c2c2c);--mute:light-dark(#6a6560,#a29d97);--up:light-dark(#b3261e,#ff7a70);--down:light-dark(#127a3e,#5fd68f)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--straw);outline-offset:2px}
+img{display:block;max-width:100%}img[src=""]{visibility:hidden}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--red);color:#fff;padding:calc(env(safe-area-inset-top) + 18px) 16px 0}
+.wrap{max-width:1100px;margin:0 auto}
+h1{font:400 clamp(30px,7vw,46px)/1.05 'Bowlby One',Impact,sans-serif;margin:0;letter-spacing:.5px}
+.sum{display:flex;flex-wrap:wrap;gap:8px 28px;margin:14px 0 16px}
+.sum div{display:grid}
+.sum b{font:400 26px/1.1 'Bowlby One',Impact,sans-serif}
+.sum span{font-size:13px;opacity:.85}
+nav{display:flex;gap:4px}
+nav button{flex:1;max-width:200px;border:0;background:transparent;color:#fff;padding:12px 10px;font-weight:700;border-radius:12px 12px 0 0;opacity:.8}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1}
+</style>
+<header>
+  <div class="wrap">
+    <h1>Wishlist</h1>
+    <div class="sum" id="sum"></div>
+    <nav role="tablist">
+      <button role="tab" id="tab-wish" aria-selected="true">My wishlist</button>
+      <button role="tab" id="tab-find" aria-selected="false">Find cards</button>
+    </nav>
+  </div>
+</header>
+
+<style>
+main{padding:16px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.bar input,.bar select{min-height:44px;border:1px solid var(--line);background:var(--soft);border-radius:10px;padding:8px 12px;font-size:16px}
+.bar input{flex:1 1 220px}
+.bar select{flex:0 1 auto;max-width:100%}
+.note{color:var(--mute);font-size:14px;margin:6px 0 14px}
+.msg{background:var(--soft);border-radius:14px;padding:22px;text-align:center}
+.msg h2{margin:0 0 6px;font-size:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.tile{background:var(--soft);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;border:0;padding:0;text-align:start}
+.tile .art{aspect-ratio:5/7;background:var(--line);position:relative}
+.tile .art img{width:100%;height:100%;object-fit:cover}
+.tile .tx{padding:8px 10px 10px;display:grid;gap:2px}
+.tile .nm{font-weight:700;font-size:14px;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.tile .meta{font-size:13px;color:var(--mute)}
+.tile .pr{font-weight:700}
+.heart{position:absolute;top:6px;right:6px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:20px;line-height:1;display:grid;place-items:center}
+.heart.on{background:var(--red)}
+.list{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--soft);border-radius:12px;padding:8px;border:0;text-align:start;width:100%}
+.row img{width:64px;aspect-ratio:5/7;object-fit:cover;border-radius:6px;background:var(--line)}
+.row .nm{font-weight:700;line-height:1.25}
+.row .meta{font-size:13px;color:var(--mute)}
+.row .right{text-align:end;display:grid;gap:2px;justify-items:end}
+.row .pr{font-weight:700;font-size:17px}
+.chip{font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--line)}
+.chip.up{color:var(--up)}.chip.down{color:var(--down)}
+.deal{background:var(--straw);color:#151515}
+.more{display:block;margin:18px auto 0;min-height:44px;padding:0 22px;border-radius:99px;border:2px solid var(--red);background:transparent;font-weight:700}
+details.bk{margin-top:28px;background:var(--soft);border-radius:12px;padding:12px 14px}
+details.bk summary{font-weight:700;cursor:pointer;min-height:28px}
+details.bk textarea{width:100%;min-height:110px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px;font-size:14px}
+.btn{min-height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--red);color:#fff;font-weight:700}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+</style>
+<main class="wrap">
+  <section id="v-wish"></section>
+  <section id="v-find" hidden>
+    <div class="bar">
+      <input id="q" type="search" placeholder="Name or number, e.g. Luffy or OP01-120" autocomplete="off">
+      <select id="fset" aria-label="Set"><option value="">All sets</option></select>
+      <select id="frar" aria-label="Rarity"><option value="">All rarities</option></select>
+      <select id="fsort" aria-label="Sort">
+        <option value="new">Newest sets</option>
+        <option value="hi">Price: high to low</option>
+        <option value="lo">Price: low to high</option>
+        <option value="no">Card number</option>
+      </select>
+    </div>
+    <p class="note" id="count"></p>
+    <div class="grid" id="results"></div>
+    <button class="more" id="more" hidden>Show more</button>
+  </section>
+</main>
+
+<style>
+dialog{border:0;padding:0;border-radius:18px;width:min(760px,calc(100vw - 20px));max-height:calc(100dvh - 20px);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.dl{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:18px;padding:18px}
+@media(max-width:600px){.dl{grid-template-columns:minmax(0,1fr)}.dl .big{max-width:240px;margin:0 auto}}
+.big img{width:100%;border-radius:12px;aspect-ratio:5/7;object-fit:cover;background:var(--soft)}
+.dl h2{margin:0;font-size:22px;line-height:1.2}
+.kv{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0}
+.kv div{display:grid}.kv span{font-size:12px;color:var(--mute)}.kv b{font-size:20px}
+.chart{width:100%;height:150px;display:block;margin:6px 0 2px}
+.close{position:sticky;top:0;float:right;margin:10px 10px 0 0;width:44px;height:44px;border-radius:50%;border:0;background:var(--soft);font-size:22px;z-index:1}
+label.tg{display:grid;gap:4px;font-size:14px;font-weight:600;margin:12px 0}
+label.tg input{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--soft);padding:8px 12px;font-size:16px;max-width:180px}
+a.ext{color:var(--red);font-weight:700}
+</style>
+<dialog id="dlg"><button class="close" id="dclose" aria-label="Close">×</button><div id="dbody"></div></dialog>
+
+<script>
+{
+const LS = 'opw.wishlist.v1';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = v => v == null ? '—' : '$' + Number(v).toFixed(2);
+const localDay = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const price = c => c ? (c.m ?? c.l ?? null) : null;
+const big = c => c.id ? `https://product-images.tcgplayer.com/fit-in/437x437/${encodeURIComponent(c.id)}.jpg` : '';
+
+let DB = null, byId = new Map(), view = 'wish', shown = 60, hist = {};
+let wish = {};
+try { wish = JSON.parse(localStorage.getItem(LS)) || {}; } catch { wish = {}; }
+const save = () => { try { localStorage.setItem(LS, JSON.stringify(wish)); } catch {} };
+
+async function loadHist(g) {
+  if (!hist[g]) hist[g] = fetch(`data/history/${encodeURIComponent(g)}.json`, { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+  return hist[g];
+}
+
+function card(id) {
+  const c = byId.get(Number(id));
+  if (c) return c;
+  const w = wish[id];
+  return w ? { ...w.snap, id: Number(id), m: null, l: null } : null;
+}
+
+function changeChip(now, then) {
+  if (now == null || then == null || !then) return '';
+  const d = now - then, pct = d / then * 100;
+  if (Math.abs(pct) < 0.5) return '<span class="chip">no change</span>';
+  return `<span class="chip ${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${Math.abs(pct).toFixed(0)}%</span>`;
+}
+
+function renderSum() {
+  const ids = Object.keys(wish);
+  let total = 0, start = 0, deals = 0;
+  for (const id of ids) {
+    const p = price(card(id)), w = wish[id];
+    if (p != null) { total += p; if (w.start != null) start += w.start; }
+    if (p != null && w.target != null && p <= w.target) deals++;
+  }
+  const diff = total - start;
+  $('sum').innerHTML = `
+    <div><b>${ids.length}</b><span>cards</span></div>
+    <div><b>${money(total)}</b><span>to buy them all</span></div>
+    <div><b>${ids.length ? (diff >= 0 ? '+' : '−') + money(Math.abs(diff)).slice(0) : '—'}</b><span>since you added them</span></div>
+    <div><b>${deals}</b><span>at your target price</span></div>`;
+}
+
+function renderWish() {
+  const el = $('v-wish');
+  const ids = Object.keys(wish);
+  let html = '';
+  if (!DB) html += `<p class="note">Loading prices…</p>`;
+  else html += `<p class="note">Prices from TCGplayer, updated ${esc(DB.updated)}. Tap a card for its price history.</p>`;
+  if (!ids.length) {
+    html += `<div class="msg"><h2>No cards yet</h2><p>Open <b>Find cards</b>, search for a card and tap the heart to save it here.</p><button class="btn" id="go-find">Find cards</button></div>`;
+  } else {
+    const rows = ids.map(id => ({ id, c: card(id), w: wish[id] })).filter(x => x.c);
+    rows.sort((a, b) => {
+      const da = a.w.target != null && price(a.c) != null && price(a.c) <= a.w.target;
+      const db = b.w.target != null && price(b.c) != null && price(b.c) <= b.w.target;
+      return (db - da) || (b.w.added || '').localeCompare(a.w.added || '');
+    });
+    html += `<div class="list">` + rows.map(({ id, c, w }) => {
+      const p = price(c), deal = w.target != null && p != null && p <= w.target;
+      return `<button class="row" data-open="${esc(id)}">
+        <img src="${esc(c.img)}" alt="" loading="lazy">
+        <div><div class="nm">${esc(c.n)}</div><div class="meta">${esc(c.no)} · ${esc(c.s)}${c.r ? ' · ' + esc(c.r) : ''}</div>
+          ${w.target != null ? `<div class="meta">Target ${money(w.target)}</div>` : ''}</div>
+        <div class="right"><div class="pr">${money(p)}</div>${deal ? '<span class="chip deal">Target hit</span>' : changeChip(p, w.start)}</div>
+      </button>`;
+    }).join('') + `</div>`;
+  }
+  html += `<details class="bk"><summary>Back up or move your list</summary>
+    <p class="note">Your list is saved on this phone only. Copy the code below to keep a backup, or paste a code from another device to load it.</p>
+    <textarea id="bk" spellcheck="false"></textarea>
+    <div class="btns"><button class="btn" id="bk-copy">Copy backup</button><button class="btn ghost" id="bk-load">Load pasted list</button></div>
+    <p class="note" id="bk-msg" aria-live="polite"></p></details>`;
+  el.innerHTML = html;
+  const ta = $('bk'); if (ta) ta.value = JSON.stringify(wish);
+}
+
+function filtered() {
+  const q = $('q').value.trim().toLowerCase(), s = $('fset').value, r = $('frar').value, sort = $('fsort').value;
+  const order = new Map(DB.sets.map((x, i) => [x.id, i]));
+  let list = DB.cards.filter(c => (!s || String(c.g) === s) && (!r || c.r === r) && (!q || c.n.toLowerCase().includes(q) || c.no.toLowerCase().includes(q)));
+  const P = c => price(c) ?? -1;
+  if (sort === 'hi') list.sort((a, b) => P(b) - P(a));
+  else if (sort === 'lo') list.sort((a, b) => (price(a) ?? 1e9) - (price(b) ?? 1e9));
+  else if (sort === 'no') list.sort((a, b) => a.no.localeCompare(b.no, undefined, { numeric: true }));
+  else list.sort((a, b) => (order.get(a.g) - order.get(b.g)) || a.no.localeCompare(b.no, undefined, { numeric: true }));
+  return list;
+}
+
+function renderFind() {
+  if (!DB) { $('count').textContent = 'Loading cards…'; return; }
+  const list = filtered();
+  $('count').textContent = `${list.length.toLocaleString()} cards`;
+  $('results').innerHTML = list.slice(0, shown).map(c => {
+    const on = !!wish[c.id];
+    return `<div class="tile">
+      <div class="art"><img src="${esc(c.img)}" alt="${esc(c.n)}" loading="lazy" data-open="${esc(c.id)}">
+        <button class="heart ${on ? 'on' : ''}" data-heart="${esc(c.id)}" aria-label="${on ? 'Remove from' : 'Add to'} wishlist" aria-pressed="${on}">${on ? '♥' : '♡'}</button></div>
+      <div class="tx" data-open="${esc(c.id)}"><div class="nm">${esc(c.n)}</div><div class="meta">${esc(c.no)} · ${esc(c.r)}</div><div class="pr">${money(price(c))}</div></div>
+    </div>`;
+  }).join('');
+  $('more').hidden = list.length <= shown;
+}
+
+function toggle(id) {
+  id = String(id);
+  if (wish[id]) delete wish[id];
+  else {
+    const c = byId.get(Number(id));
+    if (!c) return;
+    wish[id] = { added: localDay(), start: price(c), target: null, snap: { n: c.n, no: c.no, s: c.s, r: c.r, img: c.img, g: c.g, u: c.u } };
+  }
+  save(); renderSum();
+}
+
+function drawChart(svg, pts, updated) {
+  const W = svg.clientWidth || 300, H = 150, padL = 4, padR = 4, padT = 18, padB = 20;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  if (!pts.length) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="currentColor" opacity=".6" font-size="13">Price history starts after the first daily update</text>`; return; }
+  const data = pts.slice();
+  if (updated && data[data.length - 1][0] < updated) data.push([updated, data[data.length - 1][1]]);
+  if (data.length === 1) data.push([data[0][0], data[0][1]]);
+  const t = d => new Date(d + 'T12:00:00').getTime();
+  const t0 = t(data[0][0]), t1 = Math.max(t(data[data.length - 1][0]), t0 + 864e5);
+  const vals = data.map(d => d[1]), lo = Math.min(...vals), hi = Math.max(...vals), span = (hi - lo) || hi * 0.1 || 1;
+  const x = d => padL + (t(d) - t0) / (t1 - t0) * (W - padL - padR);
+  const y = v => padT + (1 - (v - lo) / span) * (H - padT - padB);
+  let path = `M${x(data[0][0]).toFixed(1)},${y(data[0][1]).toFixed(1)}`;
+  for (let i = 1; i < data.length; i++) path += `H${x(data[i][0]).toFixed(1)}V${y(data[i][1]).toFixed(1)}`;
+  svg.innerHTML = `
+    <path d="${path}V${H - padB}H${x(data[0][0]).toFixed(1)}Z" fill="#c8201b" opacity=".12"/>
+    <path d="${path}" fill="none" stroke="#c8201b" stroke-width="2.5" stroke-linejoin="round"/>
+    <text x="${padL}" y="12" font-size="12" fill="currentColor" opacity=".7">High ${money(hi)} · Low ${money(lo)}</text>
+    <text x="${padL}" y="${H - 4}" font-size="12" fill="currentColor" opacity=".7">${esc(data[0][0])}</text>
+    <text x="${W - padR}" y="${H - 4}" font-size="12" fill="currentColor" opacity=".7" text-anchor="end">${esc(data[data.length - 1][0])}</text>`;
+}
+
+function since(pts, days, now) {
+  if (!pts.length || now == null) return null;
+  const cut = new Date(); cut.setDate(cut.getDate() - days);
+  const c = localDayOf(cut);
+  let base = null;
+  for (const [d, v] of pts) { if (d <= c) base = v; else break; }
+  if (base == null) return null;
+  return base;
+}
+function localDayOf(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+
+async function openCard(id) {
+  const c = card(id); if (!c) return;
+  const w = wish[String(id)], p = price(c);
+  $('dbody').innerHTML = `<div class="dl">
+    <div class="big"><img src="${esc(big(c))}" alt="${esc(c.n)}" id="dimg"></div>
+    <div>
+      <h2>${esc(c.n)}</h2>
+      <div class="note" style="margin:4px 0 0">${esc(c.no)} · ${esc(c.s)}${c.r ? ' · ' + esc(c.r) : ''}${c.c ? ' · ' + esc(c.c) : ''}</div>
+      <div class="kv">
+        <div><span>Market price</span><b>${money(c.m)}</b></div>
+        <div><span>Lowest listing</span><b>${money(c.l)}</b></div>
+        ${w && w.start != null ? `<div><span>When you added it</span><b>${money(w.start)}</b></div>` : ''}
+      </div>
+      <div class="kv" id="dchg"></div>
+      <svg class="chart" id="dchart" role="img" aria-label="Price history"></svg>
+      ${w ? `<label class="tg">Alert me when it's at or below
+        <input id="dtarget" type="number" inputmode="decimal" min="0" step="0.01" placeholder="$ target" value="${w.target ?? ''}"></label>` : ''}
+      <div class="btns">
+        <button class="btn ${w ? 'ghost' : ''}" id="dtoggle">${w ? 'Remove from wishlist' : '♥ Add to wishlist'}</button>
+      </div>
+      ${c.u ? `<p><a class="ext" href="${esc(c.u)}" target="_blank" rel="noopener">See listings on TCGplayer ↗</a></p>` : ''}
+    </div></div>`;
+  $('dimg').addEventListener('error', e => { if (c.img && e.target.src !== c.img) e.target.src = c.img; }, { once: true });
+  $('dtoggle').addEventListener('click', () => { toggle(id); openCard(id); rerender(); });
+  const tg = $('dtarget');
+  if (tg) tg.addEventListener('change', () => { const v = parseFloat(tg.value); wish[String(id)].target = isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : null; save(); renderSum(); rerender(); });
+  if (!$('dlg').open) $('dlg').showModal();
+  const svg = $('dchart');
+  drawChart(svg, [], null);
+  const h = await loadHist(c.g);
+  const pts = h[c.id] || [];
+  if (!$('dlg').open || $('dchart') !== svg) return;
+  svg._pts = pts;
+  drawChart(svg, pts, DB?.updated);
+  const b7 = since(pts, 7, p), b30 = since(pts, 30, p);
+  $('dchg').innerHTML = [[`7 days`, b7], [`30 days`, b30]].filter(x => x[1] != null)
+    .map(([l, b]) => `<div><span>Change, ${l}</span><b>${changeChip(p, b) || '—'}</b></div>`).join('');
+}
+
+function rerender() { renderSum(); if (view === 'wish') renderWish(); else renderFind(); }
+
+function setView(v) {
+  view = v;
+  $('tab-wish').setAttribute('aria-selected', v === 'wish');
+  $('tab-find').setAttribute('aria-selected', v === 'find');
+  $('v-wish').hidden = v !== 'wish';
+  $('v-find').hidden = v !== 'find';
+  rerender();
+}
+
+$('tab-wish').addEventListener('click', () => setView('wish'));
+$('tab-find').addEventListener('click', () => { setView('find'); });
+let timer;
+$('q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { shown = 60; renderFind(); }, 180); });
+for (const id of ['fset', 'frar', 'fsort']) $(id).addEventListener('change', () => { shown = 60; renderFind(); });
+$('more').addEventListener('click', () => { shown += 60; renderFind(); });
+$('dclose').addEventListener('click', () => $('dlg').close());
+$('dlg').addEventListener('click', e => { if (e.target === $('dlg')) $('dlg').close(); });
+window.addEventListener('resize', () => { const c = $('dchart'); if ($('dlg').open && c && c._pts) drawChart(c, c._pts, DB?.updated); });
+
+document.addEventListener('click', e => {
+  const heart = e.target.closest('[data-heart]');
+  if (heart) { toggle(heart.dataset.heart); renderFind(); return; }
+  const op = e.target.closest('[data-open]');
+  if (op) { openCard(op.dataset.open); return; }
+  if (e.target.id === 'go-find') setView('find');
+  if (e.target.id === 'bk-copy') {
+    const ta = $('bk'); ta.value = JSON.stringify(wish);
+    navigator.clipboard?.writeText(ta.value).then(() => $('bk-msg').textContent = 'Copied. Paste it somewhere safe, like a note.', () => { ta.select(); $('bk-msg').textContent = 'Select the text above and copy it.'; });
+  }
+  if (e.target.id === 'bk-load') {
+    try {
+      const data = JSON.parse($('bk').value);
+      if (!data || typeof data !== 'object' || Array.isArray(data)) throw 0;
+      const n = Object.keys(data).length;
+      Object.assign(wish, data); save(); rerender();
+      $('bk-msg').textContent = `Loaded ${n} cards.`;
+    } catch { $('bk-msg').textContent = "That doesn't look like a backup code."; }
+  }
+});
+
+renderSum(); renderWish();
+
+fetch('data/cards.json', { cache: 'no-cache' })
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(db => {
+    DB = db;
+    for (const c of db.cards) byId.set(c.id, c);
+    $('fset').innerHTML += db.sets.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+    const rar = [...new Set(db.cards.map(c => c.r).filter(Boolean))].sort();
+    $('frar').innerHTML += rar.map(r => `<option value="${esc(r)}">${esc(r)}</option>`).join('');
+    rerender();
+  })
+  .catch(() => {
+    const m = `<div class="msg"><h2>No card data yet</h2><p>The first price update hasn't run. On GitHub, open your repository's <b>Actions</b> tab, pick <b>Update prices and publish</b> and press <b>Run workflow</b>. It takes about two minutes.</p></div>`;
+    $('v-wish').innerHTML = m; $('results').innerHTML = m; $('count').textContent = '';
+  });
+}
+</script>
+</body>
+</html>

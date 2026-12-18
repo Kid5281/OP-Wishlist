@@ -1,0 +1,12 @@
+{
+  "name": "One Piece wishlist",
+  "short_name": "OP Wishlist",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#c8201b",
+  "theme_color": "#c8201b",
+  "icons": [
+    { "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
