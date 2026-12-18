@@ -53,7 +53,11 @@ main{padding:16px}
 .bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
 .bar input,.bar select{min-height:44px;border:1px solid var(--line);background:var(--soft);border-radius:10px;padding:8px 12px;font-size:16px}
 .bar input{flex:1 1 220px}
-.bar select{flex:0 1 auto;max-width:100%}
+.bar select{flex:1 1 150px;max-width:100%}
+.bar #fsort,.bar #wsort{flex:0 1 230px}
+.filters .btn{flex:1 1 150px}
+.dots{display:inline-flex;gap:3px;vertical-align:middle;margin-inline-end:4px}
+.dots i{width:10px;height:10px;border-radius:50%;border:1px solid rgba(0,0,0,.25)}
 .note{color:var(--mute);font-size:14px;margin:6px 0 14px}
 .msg{background:var(--soft);border-radius:14px;padding:22px;text-align:center}
 .msg h2{margin:0 0 6px;font-size:20px}
@@ -86,18 +90,51 @@ details.bk textarea{width:100%;min-height:110px;border:1px solid var(--line);bor
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 </style>
 <main class="wrap">
-  <section id="v-wish"></section>
+  <section id="v-wish">
+    <div class="bar" id="wbar" hidden>
+      <select id="wsort" aria-label="Sort wishlist">
+        <option value="deal">Sort: target hits first</option>
+        <option value="added">Sort: recently added</option>
+        <option value="hi">Sort: price high to low</option>
+        <option value="lo">Sort: price low to high</option>
+        <option value="drop">Sort: biggest price drop</option>
+        <option value="rise">Sort: biggest price rise</option>
+        <option value="az">Sort: name A to Z</option>
+        <option value="za">Sort: name Z to A</option>
+        <option value="set">Sort: set, newest first</option>
+      </select>
+      <select id="wcol" aria-label="Color"><option value="">All colors</option></select>
+      <select id="wtype" aria-label="Card type"><option value="">All types</option></select>
+    </div>
+    <div id="wbody"></div>
+  </section>
   <section id="v-find" hidden>
     <div class="bar">
       <input id="q" type="search" placeholder="Name or number, e.g. Luffy or OP01-120" autocomplete="off">
-      <select id="fset" aria-label="Set"><option value="">All sets</option></select>
-      <select id="frar" aria-label="Rarity"><option value="">All rarities</option></select>
       <select id="fsort" aria-label="Sort">
-        <option value="new">Newest sets</option>
-        <option value="hi">Price: high to low</option>
-        <option value="lo">Price: low to high</option>
-        <option value="no">Card number</option>
+        <option value="new">Sort: newest sets</option>
+        <option value="old">Sort: oldest sets</option>
+        <option value="hi">Sort: price high to low</option>
+        <option value="lo">Sort: price low to high</option>
+        <option value="az">Sort: name A to Z</option>
+        <option value="za">Sort: name Z to A</option>
+        <option value="no">Sort: card number</option>
       </select>
+    </div>
+    <div class="bar filters">
+      <select id="fcol" aria-label="Color"><option value="">All colors</option></select>
+      <select id="ftype" aria-label="Card type"><option value="">All types</option></select>
+      <select id="frar" aria-label="Rarity"><option value="">All rarities</option></select>
+      <select id="fset" aria-label="Set"><option value="">All sets</option></select>
+      <select id="fprice" aria-label="Price">
+        <option value="">Any price</option>
+        <option value="0-1">Under $1</option>
+        <option value="1-5">$1 to $5</option>
+        <option value="5-20">$5 to $20</option>
+        <option value="20-100">$20 to $100</option>
+        <option value="100-">Over $100</option>
+      </select>
+      <button class="btn ghost" id="fclear" hidden>Clear filters</button>
     </div>
     <p class="note" id="count"></p>
     <div class="grid" id="results"></div>
@@ -172,26 +209,54 @@ function renderSum() {
     <div><b>${deals}</b><span>at your target price</span></div>`;
 }
 
+const COLORS = { Red: '#d32f2f', Blue: '#1e6fd9', Green: '#2e9b4f', Purple: '#7b3fb4', Yellow: '#f2c230', Black: '#222' };
+const colorsOf = c => (c?.c || '').split(';').map(s => s.trim()).filter(Boolean);
+const dots = c => { const cs = colorsOf(c); return cs.length ? `<span class="dots" title="${esc(cs.join(', '))}">${cs.map(x => `<i style="background:${COLORS[x] || '#999'}"></i>`).join('')}</span>` : ''; };
+const byName = (a, b) => a.n.localeCompare(b.n, undefined, { sensitivity: 'base' }) || a.no.localeCompare(b.no, undefined, { numeric: true });
+const byNo = (a, b) => a.no.localeCompare(b.no, undefined, { numeric: true });
+const setOrder = () => new Map((DB?.sets || []).map((x, i) => [x.id, i]));
+const isDeal = (c, w) => w.target != null && price(c) != null && price(c) <= w.target;
+const pct = (c, w) => (price(c) != null && w.start) ? (price(c) - w.start) / w.start : null;
+
+// Remember the viewer's sort and filter choices on this device.
+const PREFS = 'opw.prefs.v1', PREF_IDS = ['fsort', 'fcol', 'ftype', 'frar', 'fset', 'fprice', 'wsort', 'wcol', 'wtype'];
+let prefs = {};
+try { prefs = JSON.parse(localStorage.getItem(PREFS)) || {}; } catch { prefs = {}; }
+const savePrefs = () => { for (const id of PREF_IDS) prefs[id] = $(id).value; try { localStorage.setItem(PREFS, JSON.stringify(prefs)); } catch {} };
+const applyPrefs = () => { for (const id of PREF_IDS) if (prefs[id] != null && [...$(id).options].some(o => o.value === prefs[id])) $(id).value = prefs[id]; };
+
 function renderWish() {
-  const el = $('v-wish');
+  const el = $('wbody');
   const ids = Object.keys(wish);
+  $('wbar').hidden = ids.length < 2;
   let html = '';
   if (!DB) html += `<p class="note">Loading prices…</p>`;
   else html += `<p class="note">Prices from TCGplayer, updated ${esc(DB.updated)}. Tap a card for its price history.</p>`;
   if (!ids.length) {
     html += `<div class="msg"><h2>No cards yet</h2><p>Open <b>Find cards</b>, search for a card and tap the heart to save it here.</p><button class="btn" id="go-find">Find cards</button></div>`;
   } else {
-    const rows = ids.map(id => ({ id, c: card(id), w: wish[id] })).filter(x => x.c);
-    rows.sort((a, b) => {
-      const da = a.w.target != null && price(a.c) != null && price(a.c) <= a.w.target;
-      const db = b.w.target != null && price(b.c) != null && price(b.c) <= b.w.target;
-      return (db - da) || (b.w.added || '').localeCompare(a.w.added || '');
-    });
+    const col = $('wcol').value, typ = $('wtype').value, sort = $('wsort').value, order = setOrder();
+    let rows = ids.map(id => ({ id, c: card(id), w: wish[id] })).filter(x => x.c)
+      .filter(({ c }) => (!col || colorsOf(c).includes(col)) && (!typ || c.t === typ));
+    const P = x => price(x.c);
+    const sorters = {
+      deal: (a, b) => (isDeal(b.c, b.w) - isDeal(a.c, a.w)) || (b.w.added || '').localeCompare(a.w.added || ''),
+      added: (a, b) => (b.w.added || '').localeCompare(a.w.added || ''),
+      hi: (a, b) => (P(b) ?? -1) - (P(a) ?? -1),
+      lo: (a, b) => (P(a) ?? 1e9) - (P(b) ?? 1e9),
+      drop: (a, b) => (pct(a.c, a.w) ?? 1e9) - (pct(b.c, b.w) ?? 1e9),
+      rise: (a, b) => (pct(b.c, b.w) ?? -1e9) - (pct(a.c, a.w) ?? -1e9),
+      az: (a, b) => byName(a.c, b.c),
+      za: (a, b) => byName(b.c, a.c),
+      set: (a, b) => ((order.get(a.c.g) ?? 1e9) - (order.get(b.c.g) ?? 1e9)) || byNo(a.c, b.c),
+    };
+    rows.sort(sorters[sort] || sorters.deal);
+    if (!rows.length) html += `<div class="msg"><h2>No matches</h2><p>None of your saved cards match these filters.</p></div>`;
     html += `<div class="list">` + rows.map(({ id, c, w }) => {
-      const p = price(c), deal = w.target != null && p != null && p <= w.target;
+      const p = price(c), deal = isDeal(c, w);
       return `<button class="row" data-open="${esc(id)}">
         <img src="${esc(c.img)}" alt="" loading="lazy">
-        <div><div class="nm">${esc(c.n)}</div><div class="meta">${esc(c.no)} · ${esc(c.s)}${c.r ? ' · ' + esc(c.r) : ''}</div>
+        <div><div class="nm">${esc(c.n)}</div><div class="meta">${dots(c)}${esc(c.no)} · ${esc(c.s)}${c.r ? ' · ' + esc(c.r) : ''}</div>
           ${w.target != null ? `<div class="meta">Target ${money(w.target)}</div>` : ''}</div>
         <div class="right"><div class="pr">${money(p)}</div>${deal ? '<span class="chip deal">Target hit</span>' : changeChip(p, w.start)}</div>
       </button>`;
@@ -208,26 +273,46 @@ function renderWish() {
 
 function filtered() {
   const q = $('q').value.trim().toLowerCase(), s = $('fset').value, r = $('frar').value, sort = $('fsort').value;
-  const order = new Map(DB.sets.map((x, i) => [x.id, i]));
-  let list = DB.cards.filter(c => (!s || String(c.g) === s) && (!r || c.r === r) && (!q || c.n.toLowerCase().includes(q) || c.no.toLowerCase().includes(q)));
-  const P = c => price(c) ?? -1;
-  if (sort === 'hi') list.sort((a, b) => P(b) - P(a));
-  else if (sort === 'lo') list.sort((a, b) => (price(a) ?? 1e9) - (price(b) ?? 1e9));
-  else if (sort === 'no') list.sort((a, b) => a.no.localeCompare(b.no, undefined, { numeric: true }));
-  else list.sort((a, b) => (order.get(a.g) - order.get(b.g)) || a.no.localeCompare(b.no, undefined, { numeric: true }));
+  const col = $('fcol').value, typ = $('ftype').value;
+  const [pmin, pmax] = $('fprice').value ? $('fprice').value.split('-').map(v => v === '' ? null : Number(v)) : [null, null];
+  const order = setOrder();
+  let list = DB.cards.filter(c => {
+    if (s && String(c.g) !== s) return false;
+    if (r && c.r !== r) return false;
+    if (typ && c.t !== typ) return false;
+    if (col && !colorsOf(c).includes(col)) return false;
+    if (pmin != null || pmax != null) {
+      const p = price(c);
+      if (p == null || (pmin != null && p < pmin) || (pmax != null && p >= pmax)) return false;
+    }
+    return !q || c.n.toLowerCase().includes(q) || c.no.toLowerCase().includes(q);
+  });
+  const setCmp = (a, b) => (order.get(a.g) ?? 1e9) - (order.get(b.g) ?? 1e9);
+  const sorters = {
+    new: (a, b) => setCmp(a, b) || byNo(a, b),
+    old: (a, b) => setCmp(b, a) || byNo(a, b),
+    hi: (a, b) => (price(b) ?? -1) - (price(a) ?? -1),
+    lo: (a, b) => (price(a) ?? 1e9) - (price(b) ?? 1e9),
+    az: byName,
+    za: (a, b) => byName(b, a),
+    no: byNo,
+  };
+  list.sort(sorters[sort] || sorters.new);
   return list;
 }
 
 function renderFind() {
   if (!DB) { $('count').textContent = 'Loading cards…'; return; }
   const list = filtered();
+  const active = ['fcol', 'ftype', 'frar', 'fset', 'fprice'].some(id => $(id).value) || $('q').value.trim();
+  $('fclear').hidden = !active;
   $('count').textContent = `${list.length.toLocaleString()} cards`;
   $('results').innerHTML = list.slice(0, shown).map(c => {
     const on = !!wish[c.id];
     return `<div class="tile">
       <div class="art"><img src="${esc(c.img)}" alt="${esc(c.n)}" loading="lazy" data-open="${esc(c.id)}">
         <button class="heart ${on ? 'on' : ''}" data-heart="${esc(c.id)}" aria-label="${on ? 'Remove from' : 'Add to'} wishlist" aria-pressed="${on}">${on ? '♥' : '♡'}</button></div>
-      <div class="tx" data-open="${esc(c.id)}"><div class="nm">${esc(c.n)}</div><div class="meta">${esc(c.no)} · ${esc(c.r)}</div><div class="pr">${money(price(c))}</div></div>
+      <div class="tx" data-open="${esc(c.id)}"><div class="nm">${esc(c.n)}</div><div class="meta">${dots(c)}${esc(c.no)} · ${esc(c.r)}</div><div class="pr">${money(price(c))}</div></div>
     </div>`;
   }).join('');
   $('more').hidden = list.length <= shown;
@@ -239,7 +324,7 @@ function toggle(id) {
   else {
     const c = byId.get(Number(id));
     if (!c) return;
-    wish[id] = { added: localDay(), start: price(c), target: null, snap: { n: c.n, no: c.no, s: c.s, r: c.r, img: c.img, g: c.g, u: c.u } };
+    wish[id] = { added: localDay(), start: price(c), target: null, snap: { n: c.n, no: c.no, s: c.s, r: c.r, c: c.c, t: c.t, img: c.img, g: c.g, u: c.u } };
   }
   save(); renderSum();
 }
@@ -331,7 +416,19 @@ $('tab-wish').addEventListener('click', () => setView('wish'));
 $('tab-find').addEventListener('click', () => { setView('find'); });
 let timer;
 $('q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { shown = 60; renderFind(); }, 180); });
-for (const id of ['fset', 'frar', 'fsort']) $(id).addEventListener('change', () => { shown = 60; renderFind(); });
+for (const id of ['fsort', 'fcol', 'ftype', 'frar', 'fset', 'fprice']) $(id).addEventListener('change', () => { shown = 60; savePrefs(); renderFind(); });
+for (const id of ['wsort', 'wcol', 'wtype']) $(id).addEventListener('change', () => { savePrefs(); renderWish(); });
+$('fclear').addEventListener('click', () => {
+  for (const id of ['fcol', 'ftype', 'frar', 'fset', 'fprice']) $(id).value = '';
+  $('q').value = ''; shown = 60; savePrefs(); renderFind();
+});
+{
+  const opts = list => list.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('');
+  const cols = Object.keys(COLORS), types = ['Leader', 'Character', 'Event', 'Stage'];
+  for (const id of ['fcol', 'wcol']) $(id).innerHTML += opts(cols);
+  for (const id of ['ftype', 'wtype']) $(id).innerHTML += opts(types);
+  applyPrefs();
+}
 $('more').addEventListener('click', () => { shown += 60; renderFind(); });
 $('dclose').addEventListener('click', () => $('dlg').close());
 $('dlg').addEventListener('click', e => { if (e.target === $('dlg')) $('dlg').close(); });
@@ -366,13 +463,17 @@ fetch('data/cards.json', { cache: 'no-cache' })
     DB = db;
     for (const c of db.cards) byId.set(c.id, c);
     $('fset').innerHTML += db.sets.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
-    const rar = [...new Set(db.cards.map(c => c.r).filter(Boolean))].sort();
-    $('frar').innerHTML += rar.map(r => `<option value="${esc(r)}">${esc(r)}</option>`).join('');
+    const RANK = ['C', 'UC', 'R', 'SR', 'SEC', 'L', 'SP', 'TR', 'PR'];
+    const NAMES = { C: 'Common', UC: 'Uncommon', R: 'Rare', SR: 'Super rare', SEC: 'Secret rare', L: 'Leader', SP: 'Special', TR: 'Treasure rare', PR: 'Promo' };
+    const rank = r => { const i = RANK.indexOf(r); return i < 0 ? 99 : i; };
+    const rar = [...new Set(db.cards.map(c => c.r).filter(Boolean))].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+    $('frar').innerHTML += rar.map(r => `<option value="${esc(r)}">${esc(NAMES[r] ? `${NAMES[r]} (${r})` : r)}</option>`).join('');
+    applyPrefs();
     rerender();
   })
   .catch(() => {
     const m = `<div class="msg"><h2>No card data yet</h2><p>The first price update hasn't run. On GitHub, open your repository's <b>Actions</b> tab, pick <b>Update prices and publish</b> and press <b>Run workflow</b>. It takes about two minutes.</p></div>`;
-    $('v-wish').innerHTML = m; $('results').innerHTML = m; $('count').textContent = '';
+    $('wbody').innerHTML = m; $('results').innerHTML = m; $('count').textContent = '';
   });
 }
 </script>
