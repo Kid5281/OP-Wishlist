@@ -1,6 +1,6 @@
 {
-  "name": "One Piece wishlist",
-  "short_name": "OP Wishlist",
+  "name": "The Many Pieces",
+  "short_name": "Many Pieces",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
