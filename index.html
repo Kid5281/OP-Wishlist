@@ -15,6 +15,7 @@
 <style>
 :root{color-scheme:light dark;--red:#c8201b;--straw:#f2c230;--bg:light-dark(#fff,#111);--ink:light-dark(#151515,#f3f3f3);--soft:light-dark(#f3f1ee,#1d1d1d);--line:light-dark(#e4e0da,#2c2c2c);--mute:light-dark(#6a6560,#a29d97);--up:light-dark(#b3261e,#ff7a70);--down:light-dark(#127a3e,#5fd68f)}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -43,6 +44,7 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1}
     <div class="sum" id="sum"></div>
     <nav role="tablist">
       <button role="tab" id="tab-wish" aria-selected="true">My wishlist</button>
+      <button role="tab" id="tab-got" aria-selected="false">Collected</button>
       <button role="tab" id="tab-find" aria-selected="false">Find cards</button>
     </nav>
   </div>
@@ -72,7 +74,14 @@ main{padding:16px}
 .heart{position:absolute;top:6px;right:6px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:20px;line-height:1;display:grid;place-items:center}
 .heart.on{background:var(--red)}
 .list{display:grid;gap:10px}
-.row{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--soft);border-radius:12px;padding:8px;border:0;text-align:start;width:100%}
+.row{display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px;align-items:center;background:var(--soft);border-radius:12px;padding:8px 8px 8px 4px}
+.rmain{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;border:0;background:transparent;padding:0;text-align:start;width:100%}
+.ck{width:44px;height:44px;border:0;background:transparent;display:grid;place-items:center;padding:0}
+.ck span{width:28px;height:28px;border-radius:8px;border:2px solid var(--mute);display:grid;place-items:center;font-weight:700;font-size:17px;line-height:1;color:transparent}
+.ck[aria-pressed=true] span{background:var(--down);border-color:var(--down);color:#fff}
+.heart.own{background:var(--down)}
+.toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:6px 6px 6px 16px;display:flex;gap:10px;align-items:center;z-index:9;max-width:calc(100vw - 24px);box-shadow:0 6px 24px rgba(0,0,0,.3)}
+.toast button{flex:none;min-height:40px;border:0;border-radius:8px;background:var(--straw);color:#151515;font-weight:700;padding:0 14px}
 .row img{width:64px;aspect-ratio:5/7;object-fit:cover;border-radius:6px;background:var(--line)}
 .row .nm{font-weight:700;line-height:1.25}
 .row .meta{font-size:13px;color:var(--mute)}
@@ -157,6 +166,7 @@ label.tg{display:grid;gap:4px;font-size:14px;font-weight:600;margin:12px 0}
 label.tg input{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--soft);padding:8px 12px;font-size:16px;max-width:180px}
 a.ext{color:var(--red);font-weight:700}
 </style>
+<div class="toast" id="toast" role="status" hidden><span id="toast-msg"></span><button id="toast-undo">Undo</button></div>
 <dialog id="dlg"><button class="close" id="dclose" aria-label="Close">×</button><div id="dbody"></div></dialog>
 
 <script>
@@ -164,7 +174,7 @@ a.ext{color:var(--red);font-weight:700}
 const LS = 'opw.wishlist.v1';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const money = v => v == null ? '—' : '$' + Number(v).toFixed(2);
+const money = v => v == null ? '—' : '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const localDay = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const price = c => c ? (c.m ?? c.l ?? null) : null;
 const big = c => c.id ? `https://product-images.tcgplayer.com/fit-in/437x437/${encodeURIComponent(c.id)}.jpg` : '';
@@ -193,19 +203,38 @@ function changeChip(now, then) {
   return `<span class="chip ${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${Math.abs(pct).toFixed(0)}%</span>`;
 }
 
+const owned = w => !!w?.got;
+const fmtDay = d => { if (!d) return ''; const x = new Date(d + 'T12:00:00'); return x.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: x.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }); };
+const signed = v => (v >= 0 ? '+' : '−') + money(Math.abs(v));
+
 function renderSum() {
   const ids = Object.keys(wish);
+  if (view === 'got') {
+    const got = ids.filter(id => owned(wish[id]));
+    let worth = 0, paid = 0, paidWorth = 0, nPaid = 0;
+    for (const id of got) {
+      const p = price(card(id)), w = wish[id];
+      if (p != null) worth += p;
+      if (w.paid != null) { paid += w.paid; nPaid++; if (p != null) paidWorth += p; }
+    }
+    $('sum').innerHTML = `
+      <div><b>${got.length}</b><span>cards collected</span></div>
+      <div><b>${money(worth)}</b><span>worth today</span></div>
+      <div><b>${nPaid ? money(paid) : '—'}</b><span>you paid${nPaid && nPaid < got.length ? ` (${nPaid} cards)` : ''}</span></div>
+      <div><b>${nPaid ? signed(paidWorth - paid) : '—'}</b><span>gain or loss</span></div>`;
+    return;
+  }
+  const want = ids.filter(id => !owned(wish[id]));
   let total = 0, start = 0, deals = 0;
-  for (const id of ids) {
+  for (const id of want) {
     const p = price(card(id)), w = wish[id];
     if (p != null) { total += p; if (w.start != null) start += w.start; }
     if (p != null && w.target != null && p <= w.target) deals++;
   }
-  const diff = total - start;
   $('sum').innerHTML = `
-    <div><b>${ids.length}</b><span>cards</span></div>
+    <div><b>${want.length}</b><span>cards wanted</span></div>
     <div><b>${money(total)}</b><span>to buy them all</span></div>
-    <div><b>${ids.length ? (diff >= 0 ? '+' : '−') + money(Math.abs(diff)).slice(0) : '—'}</b><span>since you added them</span></div>
+    <div><b>${want.length ? signed(total - start) : '—'}</b><span>since you added them</span></div>
     <div><b>${deals}</b><span>at your target price</span></div>`;
 }
 
@@ -226,50 +255,89 @@ const savePrefs = () => { for (const id of PREF_IDS) prefs[id] = $(id).value; tr
 const applyPrefs = () => { for (const id of PREF_IDS) if (prefs[id] != null && [...$(id).options].some(o => o.value === prefs[id])) $(id).value = prefs[id]; };
 
 function renderWish() {
-  const el = $('wbody');
-  const ids = Object.keys(wish);
+  const el = $('wbody'), got = view === 'got';
+  const ids = Object.keys(wish).filter(id => owned(wish[id]) === got);
   $('wbar').hidden = ids.length < 2;
+  $('wsort').options[0].text = got ? 'Sort: recently collected' : 'Sort: target hits first';
+  $('wsort').querySelector('[value=added]').hidden = got;
   let html = '';
   if (!DB) html += `<p class="note">Loading prices…</p>`;
-  else html += `<p class="note">Prices from TCGplayer, updated ${esc(DB.updated)}. Tap a card for its price history.</p>`;
+  else html += `<p class="note">Prices from TCGplayer, updated ${esc(DB.updated)}. ${got ? 'Untick a card to move it back to your wishlist.' : 'Tick a card when you get it to move it to Collected.'}</p>`;
   if (!ids.length) {
-    html += `<div class="msg"><h2>No cards yet</h2><p>Open <b>Find cards</b>, search for a card and tap the heart to save it here.</p><button class="btn" id="go-find">Find cards</button></div>`;
+    html += got
+      ? `<div class="msg"><h2>Nothing collected yet</h2><p>When you get a card, tick the box next to it in <b>My wishlist</b> and it moves here.</p></div>`
+      : `<div class="msg"><h2>Your wishlist is empty</h2><p>Open <b>Find cards</b>, search for a card and tap the heart to save it here.</p><button class="btn" id="go-find">Find cards</button></div>`;
   } else {
     const col = $('wcol').value, typ = $('wtype').value, sort = $('wsort').value, order = setOrder();
     let rows = ids.map(id => ({ id, c: card(id), w: wish[id] })).filter(x => x.c)
       .filter(({ c }) => (!col || colorsOf(c).includes(col)) && (!typ || c.t === typ));
     const P = x => price(x.c);
+    const base = w => got ? (w.paid ?? w.gotPrice ?? null) : w.start;
+    const ch = x => { const p = P(x), b = base(x.w); return p != null && b ? (p - b) / b : null; };
+    const recent = (a, b) => ((got ? b.w.got : b.w.added) || '').localeCompare((got ? a.w.got : a.w.added) || '');
     const sorters = {
-      deal: (a, b) => (isDeal(b.c, b.w) - isDeal(a.c, a.w)) || (b.w.added || '').localeCompare(a.w.added || ''),
-      added: (a, b) => (b.w.added || '').localeCompare(a.w.added || ''),
+      deal: got ? recent : (a, b) => (isDeal(b.c, b.w) - isDeal(a.c, a.w)) || recent(a, b),
+      added: recent,
       hi: (a, b) => (P(b) ?? -1) - (P(a) ?? -1),
       lo: (a, b) => (P(a) ?? 1e9) - (P(b) ?? 1e9),
-      drop: (a, b) => (pct(a.c, a.w) ?? 1e9) - (pct(b.c, b.w) ?? 1e9),
-      rise: (a, b) => (pct(b.c, b.w) ?? -1e9) - (pct(a.c, a.w) ?? -1e9),
+      drop: (a, b) => (ch(a) ?? 1e9) - (ch(b) ?? 1e9),
+      rise: (a, b) => (ch(b) ?? -1e9) - (ch(a) ?? -1e9),
       az: (a, b) => byName(a.c, b.c),
       za: (a, b) => byName(b.c, a.c),
       set: (a, b) => ((order.get(a.c.g) ?? 1e9) - (order.get(b.c.g) ?? 1e9)) || byNo(a.c, b.c),
     };
     rows.sort(sorters[sort] || sorters.deal);
-    if (!rows.length) html += `<div class="msg"><h2>No matches</h2><p>None of your saved cards match these filters.</p></div>`;
+    if (!rows.length) html += `<div class="msg"><h2>No matches</h2><p>None of these cards match your filters.</p></div>`;
     html += `<div class="list">` + rows.map(({ id, c, w }) => {
-      const p = price(c), deal = isDeal(c, w);
-      return `<button class="row" data-open="${esc(id)}">
-        <img src="${esc(c.img)}" alt="" loading="lazy">
-        <div><div class="nm">${esc(c.n)}</div><div class="meta">${dots(c)}${esc(c.no)} · ${esc(c.s)}${c.r ? ' · ' + esc(c.r) : ''}</div>
-          ${w.target != null ? `<div class="meta">Target ${money(w.target)}</div>` : ''}</div>
-        <div class="right"><div class="pr">${money(p)}</div>${deal ? '<span class="chip deal">Target hit</span>' : changeChip(p, w.start)}</div>
-      </button>`;
+      const p = price(c), deal = !got && isDeal(c, w);
+      const sub = got
+        ? `<div class="meta">Collected ${esc(fmtDay(w.got))}${w.paid != null ? ` · paid ${money(w.paid)}` : ''}</div>`
+        : (w.target != null ? `<div class="meta">Target ${money(w.target)}</div>` : '');
+      return `<div class="row">
+        <button class="ck" data-got="${esc(id)}" aria-pressed="${got}" aria-label="${got ? 'Move back to wishlist' : 'Mark as collected'}: ${esc(c.n)}"><span>✓</span></button>
+        <button class="rmain" data-open="${esc(id)}">
+          <img src="${esc(c.img)}" alt="" loading="lazy">
+          <div><div class="nm">${esc(c.n)}</div><div class="meta">${dots(c)}${esc(c.no)} · ${esc(c.s)}${c.r ? ' · ' + esc(c.r) : ''}</div>${sub}</div>
+          <div class="right"><div class="pr">${money(p)}</div>${deal ? '<span class="chip deal">Target hit</span>' : changeChip(p, base(w))}</div>
+        </button>
+      </div>`;
     }).join('') + `</div>`;
   }
-  html += `<details class="bk"><summary>Back up or move your list</summary>
-    <p class="note">Your list is saved on this phone only. Copy the code below to keep a backup, or paste a code from another device to load it.</p>
+  html += `<details class="bk"><summary>Back up or move your lists</summary>
+    <p class="note">Your wishlist and collection are saved on this phone only. Copy the code below to keep a backup, or paste a code from another device to load it.</p>
     <textarea id="bk" spellcheck="false"></textarea>
     <div class="btns"><button class="btn" id="bk-copy">Copy backup</button><button class="btn ghost" id="bk-load">Load pasted list</button></div>
     <p class="note" id="bk-msg" aria-live="polite"></p></details>`;
   el.innerHTML = html;
   const ta = $('bk'); if (ta) ta.value = JSON.stringify(wish);
 }
+
+// Tick a card as collected (or untick it), with an undo.
+let undoState = null, toastTimer;
+function setGot(id, on) {
+  id = String(id);
+  const before = wish[id] ? JSON.parse(JSON.stringify(wish[id])) : null;
+  if (on) {
+    if (!wish[id]) { if (!addWish(id)) return; }
+    wish[id].got = localDay();
+    wish[id].gotPrice = price(card(id));
+  } else if (wish[id]) {
+    delete wish[id].got; delete wish[id].gotPrice; delete wish[id].paid;
+  }
+  save();
+  undoState = { id, before };
+  const c = card(id), nm = (c?.n || 'Card').length > 28 ? c.n.slice(0, 26).trim() + '…' : (c?.n || 'Card');
+  $('toast-msg').textContent = on ? `${nm} moved to Collected` : `${nm} moved back to your wishlist`;
+  $('toast').hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 6000);
+}
+$('toast-undo').addEventListener('click', () => {
+  if (!undoState) return;
+  const { id, before } = undoState;
+  if (before) wish[id] = before; else delete wish[id];
+  save(); undoState = null; $('toast').hidden = true; rerender();
+  if ($('dlg').open) openCard(id);
+});
 
 function filtered() {
   const q = $('q').value.trim().toLowerCase(), s = $('fset').value, r = $('frar').value, sort = $('fsort').value;
@@ -308,7 +376,12 @@ function renderFind() {
   $('fclear').hidden = !active;
   $('count').textContent = `${list.length.toLocaleString()} cards`;
   $('results').innerHTML = list.slice(0, shown).map(c => {
-    const on = !!wish[c.id];
+    const on = !!wish[c.id], own = owned(wish[c.id]);
+    if (own) return `<div class="tile">
+      <div class="art"><img src="${esc(c.img)}" alt="${esc(c.n)}" loading="lazy" data-open="${esc(c.id)}">
+        <button class="heart own" data-open="${esc(c.id)}" aria-label="Collected: ${esc(c.n)}">✓</button></div>
+      <div class="tx" data-open="${esc(c.id)}"><div class="nm">${esc(c.n)}</div><div class="meta">${dots(c)}${esc(c.no)} · ${esc(c.r)}</div><div class="pr">${money(price(c))}</div></div>
+    </div>`;
     return `<div class="tile">
       <div class="art"><img src="${esc(c.img)}" alt="${esc(c.n)}" loading="lazy" data-open="${esc(c.id)}">
         <button class="heart ${on ? 'on' : ''}" data-heart="${esc(c.id)}" aria-label="${on ? 'Remove from' : 'Add to'} wishlist" aria-pressed="${on}">${on ? '♥' : '♡'}</button></div>
@@ -318,14 +391,15 @@ function renderFind() {
   $('more').hidden = list.length <= shown;
 }
 
+function addWish(id) {
+  const c = byId.get(Number(id));
+  if (!c) return false;
+  wish[String(id)] = { added: localDay(), start: price(c), target: null, snap: { n: c.n, no: c.no, s: c.s, r: c.r, c: c.c, t: c.t, img: c.img, g: c.g, u: c.u } };
+  return true;
+}
 function toggle(id) {
   id = String(id);
-  if (wish[id]) delete wish[id];
-  else {
-    const c = byId.get(Number(id));
-    if (!c) return;
-    wish[id] = { added: localDay(), start: price(c), target: null, snap: { n: c.n, no: c.no, s: c.s, r: c.r, c: c.c, t: c.t, img: c.img, g: c.g, u: c.u } };
-  }
+  if (wish[id]) delete wish[id]; else addWish(id);
   save(); renderSum();
 }
 
@@ -377,15 +451,24 @@ async function openCard(id) {
       </div>
       <div class="kv" id="dchg"></div>
       <svg class="chart" id="dchart" role="img" aria-label="Price history"></svg>
-      ${w ? `<label class="tg">Alert me when it's at or below
+      ${owned(w) ? `<p class="note" style="margin:10px 0 0">Collected ${esc(fmtDay(w.got))}${w.gotPrice != null ? `, when it was worth ${money(w.gotPrice)}` : ''}.</p>
+        <label class="tg">What you paid
+        <input id="dpaid" type="number" inputmode="decimal" min="0" step="0.01" placeholder="$ optional" value="${w.paid ?? ''}"></label>`
+      : w ? `<label class="tg">Alert me when it's at or below
         <input id="dtarget" type="number" inputmode="decimal" min="0" step="0.01" placeholder="$ target" value="${w.target ?? ''}"></label>` : ''}
       <div class="btns">
-        <button class="btn ${w ? 'ghost' : ''}" id="dtoggle">${w ? 'Remove from wishlist' : '♥ Add to wishlist'}</button>
+        ${owned(w)
+          ? `<button class="btn ghost" id="dunget">Move back to wishlist</button><button class="btn ghost" id="dtoggle">Remove</button>`
+          : `<button class="btn" id="dget">✓ I got it</button><button class="btn ghost" id="dtoggle">${w ? 'Remove from wishlist' : '♥ Add to wishlist'}</button>`}
       </div>
       ${c.u ? `<p><a class="ext" href="${esc(c.u)}" target="_blank" rel="noopener">See listings on TCGplayer ↗</a></p>` : ''}
     </div></div>`;
   $('dimg').addEventListener('error', e => { if (c.img && e.target.src !== c.img) e.target.src = c.img; }, { once: true });
   $('dtoggle').addEventListener('click', () => { toggle(id); openCard(id); rerender(); });
+  $('dget')?.addEventListener('click', () => { setGot(id, true); openCard(id); rerender(); });
+  $('dunget')?.addEventListener('click', () => { setGot(id, false); openCard(id); rerender(); });
+  const pd = $('dpaid');
+  if (pd) pd.addEventListener('change', () => { const v = parseFloat(pd.value); if (isFinite(v) && v >= 0) wish[String(id)].paid = Math.round(v * 100) / 100; else delete wish[String(id)].paid; save(); rerender(); });
   const tg = $('dtarget');
   if (tg) tg.addEventListener('change', () => { const v = parseFloat(tg.value); wish[String(id)].target = isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : null; save(); renderSum(); rerender(); });
   if (!$('dlg').open) $('dlg').showModal();
@@ -401,18 +484,20 @@ async function openCard(id) {
     .map(([l, b]) => `<div><span>Change, ${l}</span><b>${changeChip(p, b) || '—'}</b></div>`).join('');
 }
 
-function rerender() { renderSum(); if (view === 'wish') renderWish(); else renderFind(); }
+function rerender() { renderSum(); if (view === 'find') renderFind(); else renderWish(); }
 
 function setView(v) {
   view = v;
   $('tab-wish').setAttribute('aria-selected', v === 'wish');
+  $('tab-got').setAttribute('aria-selected', v === 'got');
   $('tab-find').setAttribute('aria-selected', v === 'find');
-  $('v-wish').hidden = v !== 'wish';
+  $('v-wish').hidden = v === 'find';
   $('v-find').hidden = v !== 'find';
   rerender();
 }
 
 $('tab-wish').addEventListener('click', () => setView('wish'));
+$('tab-got').addEventListener('click', () => setView('got'));
 $('tab-find').addEventListener('click', () => { setView('find'); });
 let timer;
 $('q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { shown = 60; renderFind(); }, 180); });
@@ -435,6 +520,8 @@ $('dlg').addEventListener('click', e => { if (e.target === $('dlg')) $('dlg').cl
 window.addEventListener('resize', () => { const c = $('dchart'); if ($('dlg').open && c && c._pts) drawChart(c, c._pts, DB?.updated); });
 
 document.addEventListener('click', e => {
+  const ck = e.target.closest('[data-got]');
+  if (ck) { setGot(ck.dataset.got, ck.getAttribute('aria-pressed') !== 'true'); rerender(); return; }
   const heart = e.target.closest('[data-heart]');
   if (heart) { toggle(heart.dataset.heart); renderFind(); return; }
   const op = e.target.closest('[data-open]');
